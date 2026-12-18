@@ -1,0 +1,6 @@
+payment_reference,customer_code,invoice_number,payment_date,amount,method,reconciliation_status,notes
+PAY-2026-8801,CUST-002,,2026-11-25T10:30:00Z,80000,bank_transfer,ambiguous,Bank transfer Rs. 80000 from Crescent Textile Mills - no invoice number on remittance advice
+PAY-2026-8795,CUST-003,INV-2026-4029,2026-11-20T14:15:00Z,1275000,bank_transfer,matched,Full settlement for INV-2026-4029
+PAY-2026-8790,CUST-004,INV-2026-4031,2026-11-17T09:00:00Z,2500000,bank_transfer,partial,First tranche payment
+PAY-2026-8784,CUST-005,INV-2026-4033,2026-11-12T16:40:00Z,744000,cheque,matched,Cleared cheque #44192
+PAY-2026-8778,CUST-001,INV-2026-4035,2026-11-02T11:20:00Z,1000000,bank_transfer,partial,Partial payment - Rs. 840000 overdue

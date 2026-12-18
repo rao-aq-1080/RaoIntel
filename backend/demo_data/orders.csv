@@ -1,0 +1,9 @@
+order_number,customer_code,sku,quantity,unit_price,order_date,status,validation_status,notes
+ORD-2026-1042,CUST-001,SKU-SOL-5000,100,198000,2026-11-24T09:15:00Z,pending,exception,Urgent Q4 plant solarization order - exceeds available stock of 75 units
+ORD-2026-1041,CUST-002,SKU-STL-304,50,23000,2026-11-20T11:30:00Z,fulfilled,valid,Delivered to Faisalabad facility
+ORD-2026-1040,CUST-003,SKU-CBL-16MM,30,42500,2026-11-18T14:00:00Z,fulfilled,valid,Port terminal power upgrade
+ORD-2026-1039,CUST-004,SKU-SOL-5000,20,198000,2026-11-14T08:45:00Z,fulfilled,valid,Standard commercial dispatch
+ORD-2026-1038,CUST-005,SKU-PLC-S7,12,62000,2026-11-10T16:20:00Z,fulfilled,valid,Cleanroom automation batch
+ORD-2026-1037,CUST-006,SKU-MTR-10HP,22,89500,2026-11-05T10:10:00Z,processing,exception,Requested 22 units exceeds available 18 units
+ORD-2026-1036,CUST-002,SKU-PMP-5HP,15,68000,2026-10-28T13:05:00Z,fulfilled,valid,Dyeing unit cooling pumps
+ORD-2026-1035,CUST-001,SKU-STL-304,80,23000,2026-10-19T09:50:00Z,fulfilled,valid,Monthly fabrication stock

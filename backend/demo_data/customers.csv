@@ -1,0 +1,7 @@
+customer_code,name,contact_email,phone,city,country,segment,credit_limit,status
+CUST-001,Indus Precision Engineering,procurement@indusprecision.pk,+92-42-35714401,Lahore,Pakistan,Enterprise,5000000,active
+CUST-002,Crescent Textile Mills,accounts@crescenttextile.pk,+92-41-8542210,Faisalabad,Pakistan,Enterprise,8000000,active
+CUST-003,Karachi Marine Logistics,ops@karachimarine.pk,+92-21-32419900,Karachi,Pakistan,Commercial,3500000,active
+CUST-004,Margalla Solar Solutions,supply@margallasolar.pk,+92-51-2804412,Islamabad,Pakistan,Commercial,2500000,active
+CUST-005,Sialkot MedTech Exports,purchasing@sialkotmedtech.pk,+92-52-4267801,Sialkot,Pakistan,B2B,2000000,active
+CUST-006,Ravi Packaging Industries,finance@ravipackaging.pk,+92-42-37501122,Lahore,Pakistan,B2B,1800000,active

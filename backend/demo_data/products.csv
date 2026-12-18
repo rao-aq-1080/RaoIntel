@@ -1,0 +1,7 @@
+sku,name,category,unit,unit_cost,unit_price,reorder_point,status
+SKU-SOL-5000,Industrial 5kW Hybrid Solar Inverter,Power Systems,units,165000,198000,40,active
+SKU-STL-304,304 Stainless Steel Sheet 2mm,Raw Materials,sheets,18500,23000,60,active
+SKU-MTR-10HP,3-Phase 10HP Induction Motor,Industrial Motors,units,72000,89500,25,active
+SKU-PLC-S7,Programmable Logic Controller 24VDC,Automation,units,48000,62000,15,active
+SKU-CBL-16MM,Armored Copper Power Cable 16mm (100m),Electrical,rolls,34000,42500,30,active
+SKU-PMP-5HP,Centrifugal Industrial Water Pump 5HP,Hydraulics,units,54000,68000,20,active

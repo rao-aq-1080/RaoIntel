@@ -1,0 +1,7 @@
+sku,warehouse,available_qty,reserved_qty,incoming_qty,status
+SKU-SOL-5000,Lahore Main Warehouse,75,20,30,shortage
+SKU-STL-304,Lahore Main Warehouse,142,15,0,healthy
+SKU-MTR-10HP,Lahore Main Warehouse,18,6,10,low_stock
+SKU-PLC-S7,Islamabad Tech Hub,34,4,0,healthy
+SKU-CBL-16MM,Karachi Port Depot,88,12,25,healthy
+SKU-PMP-5HP,Lahore Main Warehouse,11,5,0,low_stock

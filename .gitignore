@@ -1,0 +1,22 @@
+# Environment secrets (NEVER commit)
+.env
+backend/.env
+frontend/.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+backend/raosync.db
+backend/uploads/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+*.log
+
+# OS
+.DS_Store
+raosync-complete.zip
