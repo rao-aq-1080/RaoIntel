@@ -362,6 +362,15 @@ class DatabaseManager:
                     ON sentinel_alerts(status, last_detected_at);
                 CREATE INDEX IF NOT EXISTS idx_sentinel_alerts_severity
                     ON sentinel_alerts(severity, last_detected_at);
+                CREATE TABLE IF NOT EXISTS scenario_runs (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    assumptions TEXT NOT NULL,
+                    result TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_scenario_runs_created_at
+                    ON scenario_runs(created_at DESC);
                 """
             )
             action_columns = {

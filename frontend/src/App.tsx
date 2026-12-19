@@ -6,6 +6,7 @@ import { OverviewPage } from './pages/OverviewPage';
 import { AIWorkspacePage } from './pages/AIWorkspacePage';
 import { WebResearchPage } from './pages/WebResearchPage';
 import { SentinelPage } from './pages/SentinelPage';
+import { ScenarioLabPage } from './pages/ScenarioLabPage';
 import {
   BusinessIntelligencePage,
   OrdersPage,
@@ -40,6 +41,7 @@ export function App() {
             <Route path="/bi" element={<BusinessIntelligencePage />} />
             <Route path="/research" element={<WebResearchPage />} />
             <Route path="/sentinel" element={<SentinelPage />} />
+            <Route path="/scenarios" element={<ScenarioLabPage />} />
             <Route path="/orders" element={<OrdersPage />} />
             <Route path="/inventory" element={<InventoryPage />} />
             <Route path="/finance" element={<FinancialIntelligencePage />} />

@@ -74,6 +74,23 @@ initializes its alert table automatically. For Supabase, apply
 The API provides `GET /api/sentinel/alerts` (severity/status filters),
 `POST /api/sentinel/scan`, and `PATCH /api/sentinel/alerts/{id}/status`.
 
+## RAOINTEL SCENARIO LAB
+
+Scenario Lab compares Python-calculated what-if results with persisted orders,
+order items, product standard costs, supplier assignments, and current inventory.
+Sales-value change applies independently of demand change; demand scales observed
+units, revenue, and product costs. Supplier cost changes apply to the selected
+supplier, or to all product costs when no supplier is selected. Operating expenses
+are an explicit user-entered assumption because no expense ledger is present.
+Inventory is displayed as context, not projected against historical demand.
+
+Open **Scenario Lab** from the Operations navigation to run and save scenarios.
+Saved output is stored in the local SQLite database. For Supabase, apply
+`backend/migrations/003_scenario_lab.sql` after the initial schema migration.
+The API provides `GET /api/scenarios/options`, `POST /api/scenarios/simulate`,
+`POST /api/scenarios`, `GET /api/scenarios`, and
+`GET /api/scenarios/{scenario_id}`.
+
 ## Signature Demonstrations (Pre-Loaded Demo Data)
 
 1. **Supplier Intelligence**: Ask in AI Workspace or Web Research: *"Find the best suppliers for 5kW hybrid solar inverters in Pakistan and compare prices, specifications and credibility."*

@@ -17,11 +17,20 @@ from app.schemas.models import (
     ProviderSettingsUpdate,
     ReconciliationDecisionRequest,
     ResearchRequest,
+    ScenarioSaveRequest,
+    ScenarioSimulationRequest,
     SentinelAlertStatusUpdate,
 )
 from app.services.import_service import UPLOAD_DIR, confirm_import, preview_import
 from app.services.provider_manager import ProviderError, provider_manager
 from app.services.research_service import research_service
+from app.services.scenario_service import (
+    get_saved_scenario,
+    list_saved_scenarios,
+    list_scenario_options,
+    save_scenario,
+    simulate_scenario,
+)
 from app.services.sentinel_service import (
     list_sentinel_alerts,
     run_sentinel_scan,
@@ -86,6 +95,43 @@ async def dashboard_overview() -> dict[str, Any]:
 @api_router.get("/dashboard/insights")
 async def dashboard_insights() -> dict[str, Any]:
     return get_business_intelligence()
+
+
+# ---------------------------------------------------------------------------
+# RAOINTEL SCENARIO LAB (DETERMINISTIC WHAT-IF SIMULATIONS)
+# ---------------------------------------------------------------------------
+@api_router.get("/scenarios/options")
+async def scenario_options() -> dict[str, Any]:
+    return list_scenario_options()
+
+
+@api_router.get("/scenarios")
+async def scenarios_list() -> dict[str, Any]:
+    return {"scenarios": list_saved_scenarios()}
+
+
+@api_router.post("/scenarios/simulate")
+async def scenarios_simulate(req: ScenarioSimulationRequest) -> dict[str, Any]:
+    try:
+        return simulate_scenario(req.assumptions)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
+@api_router.post("/scenarios")
+async def scenarios_save(req: ScenarioSaveRequest) -> dict[str, Any]:
+    try:
+        return save_scenario(req.name, req.assumptions)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
+@api_router.get("/scenarios/{scenario_id}")
+async def scenarios_get(scenario_id: str) -> dict[str, Any]:
+    scenario = get_saved_scenario(scenario_id)
+    if not scenario:
+        raise HTTPException(status_code=404, detail="Saved scenario not found.")
+    return scenario
 
 
 # ---------------------------------------------------------------------------

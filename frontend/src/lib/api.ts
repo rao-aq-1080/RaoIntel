@@ -38,6 +38,53 @@ export interface SentinelAlertsResponse {
   } | null;
 }
 
+export interface ScenarioAssumptions {
+  supplier_id: string | null;
+  supplier_cost_change_pct: number;
+  sales_change_pct: number;
+  demand_change_pct: number;
+  operating_expenses_pkr: number;
+  operating_expense_change_pct: number;
+}
+
+export interface ScenarioMetric {
+  baseline: number;
+  simulated: number;
+  change: number;
+  change_pct: number | null;
+}
+
+export interface ScenarioResult {
+  inputs: ScenarioAssumptions;
+  metrics: {
+    revenue_pkr: ScenarioMetric;
+    cost_of_goods_sold_pkr: ScenarioMetric;
+    gross_profit_pkr: ScenarioMetric;
+    operating_expenses_pkr: ScenarioMetric;
+    operating_profit_pkr: ScenarioMetric;
+    supplier_cost_exposure_pkr: ScenarioMetric;
+    units_sold: ScenarioMetric;
+  };
+  data_basis: {
+    order_count: number;
+    product_count: number;
+    supplier_affected_product_count: number;
+    inventory_available_units: number;
+    order_date_start: string | null;
+    order_date_end: string | null;
+    revenue_source: string;
+    cost_source: string;
+    supplier_cost_scope: string;
+  };
+  assumptions: string[];
+}
+
+export interface SavedScenario extends ScenarioResult {
+  id: string;
+  name: string;
+  created_at: string;
+}
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     headers: options?.body instanceof FormData ? undefined : { 'Content-Type': 'application/json' },
@@ -80,6 +127,33 @@ export const api = {
     request<{ alert: SentinelAlert }>(`/sentinel/alerts/${id}/status`, {
       method: 'PATCH',
       body: JSON.stringify({ status }),
+    }),
+  getScenarioOptions: () =>
+    request<{
+      suppliers: { id: string; supplier_code: string; name: string }[];
+      data_basis: {
+        order_count: number;
+        product_count: number;
+        inventory_available_units: number;
+        revenue_pkr: number;
+        supplier_attribution_available: boolean;
+        order_date_start: string | null;
+        order_date_end: string | null;
+      };
+    }>('/scenarios/options'),
+  listScenarios: () =>
+    request<{ scenarios: SavedScenario[] }>('/scenarios'),
+  getScenario: (id: string) =>
+    request<SavedScenario>(`/scenarios/${encodeURIComponent(id)}`),
+  simulateScenario: (inputs: ScenarioAssumptions) =>
+    request<ScenarioResult>('/scenarios/simulate', {
+      method: 'POST',
+      body: JSON.stringify({ assumptions: inputs }),
+    }),
+  saveScenario: (name: string, inputs: ScenarioAssumptions) =>
+    request<SavedScenario>('/scenarios', {
+      method: 'POST',
+      body: JSON.stringify({ name, assumptions: inputs }),
     }),
   sendChat: (message: string, conversation_id?: string) =>
     request<any>('/chat', { method: 'POST', body: JSON.stringify({ message, conversation_id }) }),

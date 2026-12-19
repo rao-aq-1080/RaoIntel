@@ -66,6 +66,23 @@ class SentinelAlertStatusUpdate(BaseModel):
     status: Literal["open", "acknowledged", "resolved", "dismissed"]
 
 
+class ScenarioAssumptions(BaseModel):
+    supplier_id: Optional[str] = None
+    supplier_cost_change_pct: float = Field(default=0, ge=0, le=500)
+    sales_change_pct: float = Field(default=0, ge=-100, le=500)
+    demand_change_pct: float = Field(default=0, ge=-100, le=500)
+    operating_expenses_pkr: float = Field(default=0, ge=0, le=1_000_000_000_000)
+    operating_expense_change_pct: float = Field(default=0, ge=-100, le=500)
+
+
+class ScenarioSimulationRequest(BaseModel):
+    assumptions: ScenarioAssumptions = Field(default_factory=ScenarioAssumptions)
+
+
+class ScenarioSaveRequest(ScenarioSimulationRequest):
+    name: str = Field(..., min_length=1, max_length=100)
+
+
 class ApiResponse(BaseModel):
     success: bool = True
     data: Any = None

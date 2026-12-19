@@ -17,6 +17,7 @@ import {
   Settings,
   Home,
   Radar,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
@@ -67,6 +68,7 @@ const OPS_LINKS = [
   { to: '/inventory', label: 'Inventory', icon: Package },
   { to: '/finance', label: 'Financials', icon: Landmark },
   { to: '/bi', label: 'Analytics', icon: BarChart3 },
+  { to: '/scenarios', label: 'Scenario Lab', icon: SlidersHorizontal },
 ];
 
 const GOV_LINKS = [
@@ -82,6 +84,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/workspace': 'AI Workspace',
   '/research': 'Web Research',
   '/sentinel': 'Sentinel',
+  '/scenarios': 'Scenario Lab',
   '/orders': 'Orders',
   '/inventory': 'Inventory',
   '/finance': 'Financials',
