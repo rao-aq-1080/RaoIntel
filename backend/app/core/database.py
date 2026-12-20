@@ -6,6 +6,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
+from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
+
 from app.config import BASE_DIR, settings
 
 DB_PATH = BASE_DIR / "raosync.db"
@@ -22,27 +25,37 @@ def new_id() -> str:
 
 class DatabaseManager:
     """
-    Unified persistence layer for RAOINTEL.
-    - When SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are configured, uses Supabase PostgreSQL.
-    - Otherwise uses a real local SQLite database with the identical relational schema
-      so the application is 100% functional out of the box without mocking.
+    Use Supabase PostgreSQL when a database URL is configured; otherwise use local SQLite.
     """
 
     def __init__(self) -> None:
         self.mode = "sqlite"
-        self.supabase = None
-        if settings.is_supabase_configured:
-            try:
-                from supabase import create_client
-                self.supabase = create_client(
-                    settings.SUPABASE_URL, settings.SUPABASE_SERVICE_ROLE_KEY
-                )
-                self.mode = "supabase"
-            except Exception as exc:
-                print(f"[RAOINTEL DB] Supabase init failed, falling back to local SQLite: {exc}")
-                self.mode = "sqlite"
+        self._pool: ConnectionPool | None = None
+        backend = settings.DATABASE_BACKEND.strip().lower()
+        if backend not in {"auto", "sqlite", "supabase"}:
+            raise ValueError("DATABASE_BACKEND must be 'auto', 'sqlite', or 'supabase'.")
 
-        self._init_sqlite()
+        use_supabase = backend == "supabase" or (
+            backend == "auto" and settings.is_supabase_configured
+        )
+        if use_supabase:
+            if not settings.is_supabase_configured:
+                raise RuntimeError("SUPABASE_DB_URL is required for the Supabase database backend.")
+            self._pool = ConnectionPool(
+                conninfo=settings.SUPABASE_DB_URL,
+                min_size=1,
+                max_size=5,
+                kwargs={"row_factory": dict_row, "prepare_threshold": None},
+            )
+            self._pool.open(wait=True)
+            self.mode = "supabase"
+            self.fetch_one("SELECT id FROM customers LIMIT 0")
+        else:
+            if settings.APP_ENV.strip().lower() == "production":
+                raise RuntimeError(
+                    "Production requires SUPABASE_DB_URL; SQLite is only for local development."
+                )
+            self._init_sqlite()
         self._seed_demo_data_if_empty()
 
     def _conn(self) -> sqlite3.Connection:
@@ -50,6 +63,10 @@ class DatabaseManager:
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
         return conn
+
+    @staticmethod
+    def _postgres_query(query: str) -> str:
+        return query.replace("?", "%s")
 
     def _init_sqlite(self) -> None:
         with self._conn() as conn:
@@ -362,6 +379,8 @@ class DatabaseManager:
                     ON sentinel_alerts(status, last_detected_at);
                 CREATE INDEX IF NOT EXISTS idx_sentinel_alerts_severity
                     ON sentinel_alerts(severity, last_detected_at);
+                CREATE INDEX IF NOT EXISTS idx_order_items_product_id
+                    ON order_items(product_id);
                 CREATE TABLE IF NOT EXISTS scenario_runs (
                     id TEXT PRIMARY KEY,
                     name TEXT NOT NULL,
@@ -393,16 +412,28 @@ class DatabaseManager:
             )
 
     def fetch_all(self, query: str, params: tuple = ()) -> list[dict[str, Any]]:
+        if self._pool is not None:
+            with self._pool.connection() as conn, conn.transaction():
+                rows = conn.execute(self._postgres_query(query), params).fetchall()
+                return [dict(row) for row in rows]
         with self._conn() as conn:
             rows = conn.execute(query, params).fetchall()
             return [dict(r) for r in rows]
 
     def fetch_one(self, query: str, params: tuple = ()) -> Optional[dict[str, Any]]:
+        if self._pool is not None:
+            with self._pool.connection() as conn, conn.transaction():
+                row = conn.execute(self._postgres_query(query), params).fetchone()
+                return dict(row) if row else None
         with self._conn() as conn:
             row = conn.execute(query, params).fetchone()
             return dict(row) if row else None
 
     def execute(self, query: str, params: tuple = ()) -> None:
+        if self._pool is not None:
+            with self._pool.connection() as conn, conn.transaction():
+                conn.execute(self._postgres_query(query), params)
+            return
         with self._conn() as conn:
             conn.execute(query, params)
             conn.commit()
@@ -434,7 +465,7 @@ class DatabaseManager:
                 self.execute(
                     """INSERT INTO customers
                     (id, customer_code, name, contact_email, phone, city, country, segment, credit_limit, status, is_demo, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)""",
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE, ?, ?)""",
                     (
                         cid, row["customer_code"], row["name"], row["contact_email"], row["phone"],
                         row["city"], row["country"], row["segment"], float(row["credit_limit"]),
@@ -450,7 +481,7 @@ class DatabaseManager:
                 self.execute(
                     """INSERT INTO products
                     (id, sku, name, category, unit, unit_cost, unit_price, reorder_point, status, is_demo, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)""",
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE, ?, ?)""",
                     (
                         pid, row["sku"], row["name"], row["category"], row["unit"],
                         float(row["unit_cost"]), float(row["unit_price"]), int(row["reorder_point"]),
@@ -465,7 +496,7 @@ class DatabaseManager:
                 self.execute(
                     """INSERT INTO inventory
                     (id, product_id, warehouse, available_qty, reserved_qty, incoming_qty, last_counted_at, status, is_demo, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)""",
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, TRUE, ?)""",
                     (
                         new_id(), pid, row["warehouse"], int(row["available_qty"]),
                         int(row["reserved_qty"]), int(row["incoming_qty"]), now, row["status"], now,
@@ -485,7 +516,7 @@ class DatabaseManager:
                 self.execute(
                     """INSERT INTO orders
                     (id, order_number, customer_id, order_date, status, validation_status, total_amount, currency, notes, is_demo, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, 'PKR', ?, 1, ?, ?)""",
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 'PKR', ?, TRUE, ?, ?)""",
                     (
                         oid, row["order_number"], cid, row["order_date"], row["status"],
                         row["validation_status"], total, row["notes"], now, now,
@@ -514,7 +545,7 @@ class DatabaseManager:
                 self.execute(
                     """INSERT INTO invoices
                     (id, invoice_number, order_id, customer_id, issue_date, due_date, total_amount, paid_amount, outstanding_amount, currency, status, is_demo, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PKR', ?, 1, ?, ?)""",
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PKR', ?, TRUE, ?, ?)""",
                     (
                         iid, row["invoice_number"], oid, cid, row["issue_date"], row["due_date"],
                         total, paid, outstanding, row["status"], now, now,
@@ -533,7 +564,7 @@ class DatabaseManager:
                 self.execute(
                     """INSERT INTO payments
                     (id, payment_reference, customer_id, invoice_id, payment_date, amount, currency, method, reconciliation_status, notes, is_demo, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, 'PKR', ?, ?, ?, 1, ?)""",
+                    VALUES (?, ?, ?, ?, ?, ?, 'PKR', ?, ?, ?, TRUE, ?)""",
                     (
                         pay_id, row["payment_reference"], cid, iid, row["payment_date"],
                         float(row["amount"]), row["method"], row["reconciliation_status"], row["notes"], now,
@@ -665,7 +696,7 @@ class DatabaseManager:
         self.execute(
             """INSERT INTO recommended_actions
             (id, action_code, title, category, priority, rationale, expected_impact, evidence, risks, requires_approval, approval_status, related_exception_id, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'pending', ?, ?)""",
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE, 'pending', ?, ?)""",
             (
                 new_id(),
                 "ACT-2026-001",
@@ -691,7 +722,7 @@ class DatabaseManager:
         self.execute(
             """INSERT INTO recommended_actions
             (id, action_code, title, category, priority, rationale, expected_impact, evidence, risks, requires_approval, approval_status, related_exception_id, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'pending', ?, ?)""",
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE, 'pending', ?, ?)""",
             (
                 new_id(),
                 "ACT-2026-002",

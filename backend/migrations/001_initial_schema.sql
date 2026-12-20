@@ -1,5 +1,5 @@
 -- ============================================================================
--- RAOSYNC — Supabase PostgreSQL Initial Schema Migration (001_initial_schema.sql)
+-- RAOINTEL — Supabase PostgreSQL Initial Schema Migration (001_initial_schema.sql)
 -- Single-workspace no-login hackathon/demo configuration.
 -- Run this in the Supabase SQL Editor to initialize all tables and indexes.
 -- ============================================================================

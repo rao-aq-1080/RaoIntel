@@ -14,8 +14,8 @@ class Settings(BaseSettings):
     )
 
     # Supabase PostgreSQL
-    SUPABASE_URL: str = ""
-    SUPABASE_SERVICE_ROLE_KEY: str = ""
+    SUPABASE_DB_URL: str = ""
+    DATABASE_BACKEND: str = "auto"
 
     # Primary AI Provider: Groq
     GROQ_API_KEY: str = ""
@@ -44,7 +44,7 @@ class Settings(BaseSettings):
 
     @property
     def is_supabase_configured(self) -> bool:
-        return bool(self.SUPABASE_URL.strip() and self.SUPABASE_SERVICE_ROLE_KEY.strip())
+        return bool(self.SUPABASE_DB_URL.strip())
 
     @property
     def is_groq_configured(self) -> bool:

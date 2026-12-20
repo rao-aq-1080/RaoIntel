@@ -324,7 +324,7 @@ async def create_research_action(report_id: str) -> dict[str, Any]:
         """INSERT INTO recommended_actions
         (id, action_code, title, category, priority, rationale, expected_impact, evidence, risks,
          requires_approval, approval_status, source_research_report_id, outcome_status, created_at)
-        VALUES (?, ?, ?, 'sourcing', 'high', ?, ?, ?, ?, 1, 'pending', ?, 'pending', ?)""",
+        VALUES (?, ?, ?, 'sourcing', 'high', ?, ?, ?, ?, TRUE, 'pending', ?, 'pending', ?)""",
         (
             action_id,
             f"ACT-RS-{report_id.replace('-', '')[:12].upper()}",

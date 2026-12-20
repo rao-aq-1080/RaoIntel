@@ -32,45 +32,29 @@ def _metric(baseline: Decimal, simulated: Decimal, *, money: bool) -> dict[str, 
     }
 
 
-def calculate_scenario_result(
+def _calculate_scenario_result(
     *,
-    revenue_pkr: float,
+    revenue_pkr: Any,
     order_count: int,
-    product_rows: list[dict[str, Any]],
+    product_count: int,
+    units_sold: Any,
+    cost_of_goods_sold_pkr: Any,
+    supplier_cost_exposure_pkr: Any,
+    supplier_affected_product_count: int,
     inventory_available_units: int,
     assumptions: ScenarioAssumptions,
     order_date_start: str | None = None,
     order_date_end: str | None = None,
 ) -> dict[str, Any]:
-    """Calculate scenario deltas from observed ledger values and explicit user assumptions."""
     sales_factor = Decimal("1") + _decimal(assumptions.sales_change_pct) / 100
     demand_factor = Decimal("1") + _decimal(assumptions.demand_change_pct) / 100
     supplier_cost_factor = Decimal("1") + _decimal(assumptions.supplier_cost_change_pct) / 100
     expense_factor = Decimal("1") + _decimal(assumptions.operating_expense_change_pct) / 100
 
     baseline_revenue = _decimal(revenue_pkr)
-    baseline_units = Decimal("0")
-    baseline_cost = Decimal("0")
-    supplier_cost_exposure = Decimal("0")
-    affected_products = 0
-
-    for product in product_rows:
-        units = _decimal(product.get("units_sold"))
-        unit_cost = _decimal(product.get("unit_cost"))
-        product_cost = units * unit_cost
-        baseline_units += units
-        baseline_cost += product_cost
-
-        supplier_id = product.get("supplier_id")
-        is_affected = (
-            supplier_id == assumptions.supplier_id
-            if assumptions.supplier_id
-            else True
-        )
-        if is_affected:
-            supplier_cost_exposure += product_cost
-            if units:
-                affected_products += 1
+    baseline_units = _decimal(units_sold)
+    baseline_cost = _decimal(cost_of_goods_sold_pkr)
+    supplier_cost_exposure = _decimal(supplier_cost_exposure_pkr)
 
     scenario_revenue = baseline_revenue * sales_factor * demand_factor
     scenario_units = baseline_units * demand_factor
@@ -102,8 +86,8 @@ def calculate_scenario_result(
         },
         "data_basis": {
             "order_count": order_count,
-            "product_count": len(product_rows),
-            "supplier_affected_product_count": affected_products,
+            "product_count": product_count,
+            "supplier_affected_product_count": supplier_affected_product_count,
             "inventory_available_units": inventory_available_units,
             "order_date_start": order_date_start,
             "order_date_end": order_date_end,
@@ -126,40 +110,129 @@ def calculate_scenario_result(
     }
 
 
-def _load_baseline() -> tuple[float, int, list[dict[str, Any]], int, str | None, str | None]:
-    order_summary = db.fetch_one(
-        """
-        SELECT COUNT(*) AS order_count, COALESCE(SUM(total_amount), 0) AS revenue,
-               MIN(order_date) AS order_date_start, MAX(order_date) AS order_date_end
-        FROM orders
-        """
-    ) or {
-        "order_count": 0,
-        "revenue": 0,
-        "order_date_start": None,
-        "order_date_end": None,
-    }
-    product_rows = db.fetch_all(
-        """
-        SELECT p.id, p.supplier_id, p.unit_cost,
-               COALESCE(SUM(oi.quantity), 0) AS units_sold
-        FROM products p
-        LEFT JOIN order_items oi ON oi.product_id = p.id
-        GROUP BY p.id, p.supplier_id, p.unit_cost
-        ORDER BY p.id
-        """
+def calculate_scenario_result(
+    *,
+    revenue_pkr: float,
+    order_count: int,
+    product_rows: list[dict[str, Any]],
+    inventory_available_units: int,
+    assumptions: ScenarioAssumptions,
+    order_date_start: str | None = None,
+    order_date_end: str | None = None,
+) -> dict[str, Any]:
+    """Calculate scenario deltas from observed ledger values and explicit user assumptions."""
+    baseline_units = Decimal("0")
+    baseline_cost = Decimal("0")
+    supplier_cost_exposure = Decimal("0")
+    affected_products = 0
+
+    for product in product_rows:
+        units = _decimal(product.get("units_sold"))
+        unit_cost = _decimal(product.get("unit_cost"))
+        product_cost = units * unit_cost
+        baseline_units += units
+        baseline_cost += product_cost
+
+        supplier_id = product.get("supplier_id")
+        is_affected = supplier_id == assumptions.supplier_id if assumptions.supplier_id else True
+        if is_affected:
+            supplier_cost_exposure += product_cost
+            if units:
+                affected_products += 1
+
+    return _calculate_scenario_result(
+        revenue_pkr=revenue_pkr,
+        order_count=order_count,
+        product_count=len(product_rows),
+        units_sold=baseline_units,
+        cost_of_goods_sold_pkr=baseline_cost,
+        supplier_cost_exposure_pkr=supplier_cost_exposure,
+        supplier_affected_product_count=affected_products,
+        inventory_available_units=inventory_available_units,
+        assumptions=assumptions,
+        order_date_start=order_date_start,
+        order_date_end=order_date_end,
     )
-    inventory = db.fetch_one(
-        "SELECT COALESCE(SUM(available_qty), 0) AS available_units FROM inventory"
-    ) or {"available_units": 0}
-    return (
-        float(order_summary["revenue"] or 0),
-        int(order_summary["order_count"] or 0),
-        product_rows,
-        int(inventory["available_units"] or 0),
-        order_summary["order_date_start"],
-        order_summary["order_date_end"],
-    )
+
+
+_SQLITE_BASELINE_QUERY = """
+WITH supplier_scope AS (
+    SELECT CAST(? AS TEXT) AS supplier_id
+),
+order_summary AS (
+    SELECT COUNT(*) AS order_count,
+           COALESCE(SUM(total_amount), 0) AS revenue_pkr,
+           MIN(order_date) AS order_date_start,
+           MAX(order_date) AS order_date_end
+    FROM orders
+),
+product_units AS (
+    SELECT product_id, SUM(quantity) AS units_sold
+    FROM order_items
+    GROUP BY product_id
+),
+product_summary AS (
+    SELECT COUNT(*) AS product_count,
+           COALESCE(SUM(COALESCE(pu.units_sold, 0)), 0) AS units_sold,
+           COALESCE(SUM(COALESCE(pu.units_sold, 0) * p.unit_cost), 0)
+               AS cost_of_goods_sold_pkr,
+           COALESCE(SUM(
+               CASE WHEN scope.supplier_id IS NULL
+                          OR CAST(p.supplier_id AS TEXT) = scope.supplier_id
+                    THEN COALESCE(pu.units_sold, 0) * p.unit_cost ELSE 0 END
+           ), 0) AS supplier_cost_exposure_pkr,
+           COALESCE(SUM(
+               CASE WHEN (scope.supplier_id IS NULL
+                          OR CAST(p.supplier_id AS TEXT) = scope.supplier_id)
+                          AND COALESCE(pu.units_sold, 0) <> 0
+                    THEN 1 ELSE 0 END
+           ), 0) AS supplier_affected_product_count,
+           COALESCE(MAX(CASE WHEN p.supplier_id IS NOT NULL THEN 1 ELSE 0 END), 0)
+               AS supplier_attribution_available
+    FROM products p
+    LEFT JOIN product_units pu ON pu.product_id = p.id
+    CROSS JOIN supplier_scope scope
+),
+inventory_summary AS (
+    SELECT COALESCE(SUM(available_qty), 0) AS inventory_available_units
+    FROM inventory
+)
+SELECT o.order_count, o.revenue_pkr, o.order_date_start, o.order_date_end,
+       p.product_count, p.units_sold, p.cost_of_goods_sold_pkr,
+       p.supplier_cost_exposure_pkr, p.supplier_affected_product_count,
+       p.supplier_attribution_available, i.inventory_available_units
+FROM order_summary o
+CROSS JOIN product_summary p
+CROSS JOIN inventory_summary i
+"""
+
+
+_BASELINE_FIELDS = {
+    "order_count",
+    "product_count",
+    "revenue_pkr",
+    "order_date_start",
+    "order_date_end",
+    "units_sold",
+    "cost_of_goods_sold_pkr",
+    "supplier_cost_exposure_pkr",
+    "supplier_affected_product_count",
+    "supplier_attribution_available",
+    "inventory_available_units",
+}
+
+
+def _load_baseline(supplier_id: str | None = None) -> dict[str, Any]:
+    baseline = db.fetch_one(_SQLITE_BASELINE_QUERY, (supplier_id,))
+    if not isinstance(baseline, dict):
+        raise RuntimeError("Scenario Lab baseline query returned no aggregate result.")
+    missing_fields = _BASELINE_FIELDS.difference(baseline)
+    if missing_fields:
+        raise RuntimeError(
+            "Scenario Lab baseline is missing fields: "
+            + ", ".join(sorted(missing_fields))
+        )
+    return baseline
 
 
 def _validate_supplier(assumptions: ScenarioAssumptions) -> None:
@@ -171,15 +244,19 @@ def _validate_supplier(assumptions: ScenarioAssumptions) -> None:
 
 def simulate_scenario(assumptions: ScenarioAssumptions) -> dict[str, Any]:
     _validate_supplier(assumptions)
-    revenue, order_count, product_rows, available_units, period_start, period_end = _load_baseline()
-    result = calculate_scenario_result(
-        revenue_pkr=revenue,
-        order_count=order_count,
-        product_rows=product_rows,
-        inventory_available_units=available_units,
+    baseline = _load_baseline(assumptions.supplier_id)
+    result = _calculate_scenario_result(
+        revenue_pkr=baseline["revenue_pkr"],
+        order_count=baseline["order_count"],
+        product_count=baseline["product_count"],
+        units_sold=baseline["units_sold"],
+        cost_of_goods_sold_pkr=baseline["cost_of_goods_sold_pkr"],
+        supplier_cost_exposure_pkr=baseline["supplier_cost_exposure_pkr"],
+        supplier_affected_product_count=baseline["supplier_affected_product_count"],
+        inventory_available_units=baseline["inventory_available_units"],
         assumptions=assumptions,
-        order_date_start=period_start,
-        order_date_end=period_end,
+        order_date_start=baseline["order_date_start"],
+        order_date_end=baseline["order_date_end"],
     )
     return {
         "inputs": assumptions.model_dump(),
@@ -191,19 +268,19 @@ def list_scenario_options() -> dict[str, Any]:
     suppliers = db.fetch_all(
         "SELECT id, supplier_code, name FROM suppliers ORDER BY name"
     )
-    revenue, order_count, product_rows, available_units, period_start, period_end = _load_baseline()
+    baseline = _load_baseline()
     return {
         "suppliers": suppliers,
         "data_basis": {
-            "order_count": order_count,
-            "product_count": len(product_rows),
-            "inventory_available_units": available_units,
-            "revenue_pkr": revenue,
-            "supplier_attribution_available": any(
-                product.get("supplier_id") for product in product_rows
+            "order_count": baseline["order_count"],
+            "product_count": baseline["product_count"],
+            "inventory_available_units": baseline["inventory_available_units"],
+            "revenue_pkr": baseline["revenue_pkr"],
+            "supplier_attribution_available": bool(
+                baseline["supplier_attribution_available"]
             ),
-            "order_date_start": period_start,
-            "order_date_end": period_end,
+            "order_date_start": baseline["order_date_start"],
+            "order_date_end": baseline["order_date_end"],
         },
     }
 

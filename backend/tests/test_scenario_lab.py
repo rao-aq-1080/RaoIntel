@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from app.core.database import db
 from app.main import app
 from app.schemas.models import ScenarioAssumptions
+from app.services import scenario_service
 from app.services.scenario_service import calculate_scenario_result
 
 client = TestClient(app)
@@ -91,6 +92,19 @@ def test_scenario_baseline_uses_live_order_revenue_and_product_costs():
     assert result["metrics"]["revenue_pkr"]["baseline"] == dashboard["kpis"]["total_sales_pkr"]
     assert result["metrics"]["cost_of_goods_sold_pkr"]["baseline"] == expected_cost
     assert result["data_basis"]["order_count"] == dashboard["kpis"]["total_orders"]
+
+
+def test_scenario_baseline_aggregates_in_database_without_loading_product_rows(monkeypatch):
+    def reject_product_fetch(*args, **kwargs):
+        raise AssertionError(f"Unexpected product-row fetch: {args!r}, {kwargs!r}")
+
+    monkeypatch.setattr(scenario_service.db, "fetch_all", reject_product_fetch)
+
+    result = scenario_service.simulate_scenario(ScenarioAssumptions())
+
+    assert result["data_basis"]["order_count"] > 0
+    assert result["data_basis"]["product_count"] > 0
+    assert result["metrics"]["cost_of_goods_sold_pkr"]["baseline"] > 0
 
 
 def test_saved_scenario_can_be_revisited():

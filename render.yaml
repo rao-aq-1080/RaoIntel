@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: raointel-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt && python -m app.migrate
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_BACKEND
+        value: supabase
+      - key: SUPABASE_DB_URL
+        sync: false
+      - key: FRONTEND_URL
+        sync: false

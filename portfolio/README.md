@@ -1,8 +1,8 @@
 # RAOINTEL Project Portfolio
 
 This is a standalone, static project showcase. It does not depend on or change
-the RAOINTEL frontend or backend. Keep `index.html`, `styles.css`,
-`raosync-logo.svg`, and `raosync-bg.png` together when deploying.
+the RAOINTEL frontend or backend. Keep `index.html`, `styles.css`, and the
+included brand assets together when deploying.
 
 ## Preview locally
 

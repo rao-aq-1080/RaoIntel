@@ -156,11 +156,22 @@ def confirm_import(file_id: str, target_table: str, column_mapping: dict[str, st
         try:
             if target_table == "customers":
                 db.execute(
-                    """INSERT OR REPLACE INTO customers
+                    """INSERT INTO customers
                     (id, customer_code, name, contact_email, phone, city, country, segment, credit_limit, status, is_demo, created_at, updated_at)
-                    VALUES (COALESCE((SELECT id FROM customers WHERE customer_code = ?), ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)""",
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, FALSE, ?, ?)
+                    ON CONFLICT(customer_code) DO UPDATE SET
+                        name = excluded.name,
+                        contact_email = excluded.contact_email,
+                        phone = excluded.phone,
+                        city = excluded.city,
+                        country = excluded.country,
+                        segment = excluded.segment,
+                        credit_limit = excluded.credit_limit,
+                        status = excluded.status,
+                        is_demo = FALSE,
+                        updated_at = excluded.updated_at""",
                     (
-                        str(mapped["customer_code"]), new_id(), str(mapped["customer_code"]), str(mapped["name"]),
+                        new_id(), str(mapped["customer_code"]), str(mapped["name"]),
                         mapped.get("contact_email"), mapped.get("phone"), mapped.get("city") or "Lahore",
                         mapped.get("country") or "Pakistan", mapped.get("segment") or "B2B",
                         float(mapped.get("credit_limit") or 0), mapped.get("status") or "active", now, now,
@@ -168,11 +179,21 @@ def confirm_import(file_id: str, target_table: str, column_mapping: dict[str, st
                 )
             elif target_table == "products":
                 db.execute(
-                    """INSERT OR REPLACE INTO products
+                    """INSERT INTO products
                     (id, sku, name, category, unit, unit_cost, unit_price, reorder_point, status, is_demo, created_at, updated_at)
-                    VALUES (COALESCE((SELECT id FROM products WHERE sku = ?), ?), ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)""",
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, FALSE, ?, ?)
+                    ON CONFLICT(sku) DO UPDATE SET
+                        name = excluded.name,
+                        category = excluded.category,
+                        unit = excluded.unit,
+                        unit_cost = excluded.unit_cost,
+                        unit_price = excluded.unit_price,
+                        reorder_point = excluded.reorder_point,
+                        status = excluded.status,
+                        is_demo = FALSE,
+                        updated_at = excluded.updated_at""",
                     (
-                        str(mapped["sku"]), new_id(), str(mapped["sku"]), str(mapped["name"]),
+                        new_id(), str(mapped["sku"]), str(mapped["name"]),
                         mapped.get("category") or "General", mapped.get("unit") or "units",
                         float(mapped.get("unit_cost") or 0), float(mapped.get("unit_price") or 0),
                         int(mapped.get("reorder_point") or 20), mapped.get("status") or "active", now, now,
@@ -185,12 +206,19 @@ def confirm_import(file_id: str, target_table: str, column_mapping: dict[str, st
                 avail = int(mapped.get("available_qty") or 0)
                 status = mapped.get("status") or ("low_stock" if avail < 20 else "healthy")
                 db.execute(
-                    """INSERT OR REPLACE INTO inventory
+                    """INSERT INTO inventory
                     (id, product_id, warehouse, available_qty, reserved_qty, incoming_qty, last_counted_at, status, is_demo, updated_at)
-                    VALUES (COALESCE((SELECT id FROM inventory WHERE product_id = ? AND warehouse = ?), ?), ?, ?, ?, ?, ?, ?, ?, 0, ?)""",
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, FALSE, ?)
+                    ON CONFLICT(product_id, warehouse) DO UPDATE SET
+                        available_qty = excluded.available_qty,
+                        reserved_qty = excluded.reserved_qty,
+                        incoming_qty = excluded.incoming_qty,
+                        last_counted_at = excluded.last_counted_at,
+                        status = excluded.status,
+                        is_demo = FALSE,
+                        updated_at = excluded.updated_at""",
                     (
-                        prod["id"], mapped.get("warehouse") or "Lahore Main Warehouse", new_id(),
-                        prod["id"], mapped.get("warehouse") or "Lahore Main Warehouse",
+                        new_id(), prod["id"], mapped.get("warehouse") or "Lahore Main Warehouse",
                         avail, int(mapped.get("reserved_qty") or 0), int(mapped.get("incoming_qty") or 0),
                         now, status, now,
                     ),

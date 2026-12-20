@@ -1,4 +1,4 @@
-export const API_BASE = '/api';
+export const API_BASE = import.meta.env.VITE_API_BASE?.trim() || '/api';
 
 export type SentinelSeverity = 'critical' | 'high' | 'medium' | 'low';
 export type SentinelAlertStatus = 'open' | 'acknowledged' | 'resolved' | 'dismissed';

@@ -17,7 +17,7 @@ RAOINTEL connects internal business data with live external web intelligence thr
   - Risk & Verification Agent
   - Action & Decision Agent
 - **AI Provider Resilience**: Centralized `ProviderManager` with **Groq** as Primary and **OpenRouter** as automatic Fallback (health tracking, latency telemetry, retry/error classification).
-- **Database**: Supabase PostgreSQL (`backend/migrations/001_initial_schema.sql`) with automatic local SQLite fallback (`backend/raosync.db`) for zero-config local/demo runs.
+- **Database**: Supabase PostgreSQL via a pooled connection (`backend/migrations/`) in deployment; local SQLite for zero-config development.
 - **Access Model**: Single-workspace **No-Login** configuration designed for controlled hackathon/demo deployments (all secrets stay strictly on the FastAPI backend).
 
 ## Quick Start (Local, No Docker Required)
@@ -31,14 +31,19 @@ cp .env.example .env
 ```
 
 Key variables in `.env.example`:
-- `SUPABASE_URL` & `SUPABASE_SERVICE_ROLE_KEY` (optional for local demo; required for Supabase PostgreSQL)
+- `SUPABASE_DB_URL` (Supabase PostgreSQL transaction-pooler connection string; required in production)
+- `DATABASE_BACKEND` (`auto`, `sqlite`, or `supabase`)
 - `GROQ_API_KEY` & `GROQ_MODEL` (Primary LLM provider)
 - `OPENROUTER_API_KEY` & `OPENROUTER_MODEL` (Fallback LLM provider)
 - `SEARCH_API_KEY` (Optional Serper.dev key; defaults to live DuckDuckGo HTML search)
 
 ### 2. Initialize Supabase Schema (Optional)
 
-Run `backend/migrations/001_initial_schema.sql` in your Supabase SQL Editor.
+The SQL files are applied in numeric order. Render applies pending migrations
+during its build before starting the API. To initialize a Supabase project
+manually, run `001_initial_schema.sql` through `004_query_indexes.sql` in order
+in the Supabase SQL Editor, or from `backend` set `SUPABASE_DB_URL` and run
+`python -m app.migrate`. Migrations do not run at API startup.
 
 ### 3. Run Backend (FastAPI)
 
@@ -90,6 +95,29 @@ Saved output is stored in the local SQLite database. For Supabase, apply
 The API provides `GET /api/scenarios/options`, `POST /api/scenarios/simulate`,
 `POST /api/scenarios`, `GET /api/scenarios`, and
 `GET /api/scenarios/{scenario_id}`.
+
+## Free Demo Deployment (Render + Vercel + Supabase)
+
+1. Create a Supabase project. Render applies all four migrations automatically
+   during the first build.
+2. In Supabase **Connect**, copy the PostgreSQL **Transaction pooler** connection
+   string. It is the database password/URI, not the Supabase service-role key.
+3. Create a Render Blueprint from this repository using `render.yaml`. Set
+   `SUPABASE_DB_URL` to that connection string and `FRONTEND_URL` to the exact
+   deployed Vercel origin (for example, `https://your-app.vercel.app`).
+4. Deploy the `frontend` directory to Vercel. Set `VITE_API_BASE` to the Render
+   service URL ending in `/api` (for example,
+   `https://your-api.onrender.com/api`) and redeploy the frontend.
+5. Verify the backend at `/api/health`, then load the Vercel site and test the
+   dashboard and Scenario Lab.
+
+Only `SUPABASE_DB_URL` is needed for database access; keep it in Render's
+environment settings and never put it in frontend variables or source control.
+The app's upload files remain on Render's ephemeral filesystem, so re-upload
+files after an instance restart. Render Free services can sleep when idle, and
+the application has no login/authentication; use demo data only. Free-tier
+database/storage limits still apply and should be checked against expected data
+volume.
 
 ## Signature Demonstrations (Pre-Loaded Demo Data)
 
